@@ -68,7 +68,7 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
 							
 						}
 					}, 
-					new URI("/Users/ghassanjarjees/PycharmProjects/AT_Playground/AT-Data/"), 0.001, 1000, "mapdata");
+					new URI("./intersection-geometries/"), 0.001, 1000, "mapdata");
 		} catch (Exception e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
