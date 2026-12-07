@@ -11,6 +11,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
+import au.gov.nsw.rms.j2735.map.WGS84Coordinate;
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.ITCSGeometryConsumer;
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.ITCSGeometryProvider;
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.RoutePoint;
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.TCSSpatialDataAccessor;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,6 +35,7 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     private static final String PRIORITY = rootName(PriorityRequest.class);
     private static final String UPDATE_PRIORITY = rootName(UpdatePriorityRequest.class);
     private static final String END_PRIORITY = rootName(EndPriorityRequest.class);
+    private static final String ROUTE_REQ = rootName(RouteRequest.class);
 
     private final ObjectMapper mapper = new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -37,9 +47,32 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     private final Map<Session, PriorityClientResponder> responders = new ConcurrentHashMap<>();
     private final Map<Integer, TCSite> prioritySites = new ConcurrentHashMap<>();
     private final Authenticator authenticator;
+    
+    private TCSSpatialDataAccessor spatialDataAccessor;
 
     public PriorityClientMessageHandler(Authenticator authenticator) {
         this.authenticator = Objects.requireNonNull(authenticator);
+        try {
+			spatialDataAccessor = TCSSpatialDataAccessor.getSpatialDataAccessor("XML", 
+					new ITCSGeometryProvider() {
+						
+						@Override
+						public boolean isInitialised() {
+							// TODO Auto-generated method stub
+							return true;
+						}
+						
+						@Override
+						public void interrogateAvailableTCSGeometries(ITCSGeometryConsumer tcsGeometryConsumer) {
+							// TODO Auto-generated method stub
+							
+						}
+					}, 
+					new URI("/Users/ghassanjarjees/PycharmProjects/AT_Playground/AT-Data/"), 0.001, 1000, "mapdata");
+		} catch (Exception e) {
+			// TODO Auto-generated catch block
+			e.printStackTrace();
+		}
     }
 
     final void onClientConnected(Session session, PriorityClientResponder responder) {
@@ -77,6 +110,29 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
         EndPriorityResponse response = new EndPriorityResponse();
         response.setRequestId(request.getRequestId());
         sendResponse(session, response);
+    }
+    
+    protected void processRouteRequest(Session session, RouteRequest request)
+    {
+    	List<RoutePoint> routePoints = new ArrayList<>();
+    	request.getRoute().getPathPoint().forEach(pp -> {
+    		RoutePoint rp = new RoutePoint();
+    		rp.setCoordinates(new WGS84Coordinate(pp.getCoordinate().getLat(), pp.getCoordinate().getLon(), 0));
+    		rp.setPassengerStopId(pp.getPassengerStopId());
+    		routePoints.add(rp);
+    	});
+    	List<RoutePoint> withSites = spatialDataAccessor.getRouteSites(routePoints, 0);
+    	Route rte = new Route();
+    	List<PathPoint> withSitesPath = new ArrayList<>();
+    	withSites.forEach(wsp -> {
+    		withSitesPath.add(PathPoint.fromRoutePoint(wsp));
+    	});
+    	RouteResponse response = new RouteResponse();
+    	response.setRequestId(request.getRequestId());
+    	response.setRoute(new Route());
+    	response.getRoute().setPathPoint(withSitesPath);
+    	response.setStatus(0);
+    	sendResponse(session, response);
     }
 
     /** Queues a response for this session and returns false if its connection has closed. */
@@ -135,6 +191,8 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
             processUpdatePriorityRequest(session, readRequest(body, UpdatePriorityRequest.class));
         } else if (END_PRIORITY.equals(type)) {
             processEndPriorityRequest(session, readRequest(body, EndPriorityRequest.class));
+        } else if (ROUTE_REQ.equals(type)) {
+        	processRouteRequest(session, readRequest(body, RouteRequest.class));
         } else {
             sendResponse(session, new ErrorResponse("UNKNOWN_MESSAGE_TYPE", "No handler is registered for this request"));
         }

@@ -2,7 +2,9 @@ package org.example.conversation;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 
 
 
@@ -20,7 +22,11 @@ public class SPEClientSimulator {
 				if (counter >= 2000)
 					System.exit(1000);
 			}
-			speAccessor.requestPriority(11, 100, 5, 17, 60, Calendar.getInstance().getTimeInMillis() + 17000, 12345, 1, -1, 1, null, null, null, null);
+			
+			speAccessor.issueRouteRequest(7, "Test route", 0, createRoute());
+			
+//			speAccessor.requestPriority(11, 100, 5, 17, 60, Calendar.getInstance().getTimeInMillis() + 17000, 12345, 1, -1, 1, null, null, null, null);
+			
 			
 			System.in.read();
 			
@@ -29,6 +35,23 @@ public class SPEClientSimulator {
 			e.printStackTrace();
 		}
 
+	}
+	
+	private static List<PathPoint> createRoute()
+	{
+		
+		List<PathPoint> path = new ArrayList<>();
+		path.add(new PathPoint(new Location(-36.865116, 174.766163, 0), "Start"));
+		path.add(new PathPoint(new Location(-36.864884, 174.765026, 0), null));
+		path.add(new PathPoint(new Location(-36.864661, 174.763888, 0), null));
+		path.add(new PathPoint(new Location(-36.864634, 174.763561, 0), "middle"));
+		path.add(new PathPoint(new Location(-36.864303, 174.762107, 0), null));
+		path.add(new PathPoint(new Location(-36.864067, 174.761405, 0), null));
+		path.add(new PathPoint(new Location(-36.863853, 174.761051, 0), null));
+		path.add(new PathPoint(new Location(-36.863698, 174.760525, 0), null));
+		path.add(new PathPoint(new Location(-36.863462, 174.759393, 0), "end"));
+		
+		return path;
 	}
 
 }

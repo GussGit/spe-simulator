@@ -1,5 +1,6 @@
 package org.example.conversation;
 
+import java.io.IOException;
 /*
 package au.net.prioritize.access;
 
@@ -33,13 +34,8 @@ import au.gov.nsw.rms.its.scats.spe..clientmessages.VehicleDynamics;
 import au.net.prioritize.accessapp.IProgressReporter;
 import au.net.prioritize.accessapp.TimeTracker;
 */
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.io.PrintStream;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -51,11 +47,10 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
-/**
- * Provides access to SPE through the web (the )
- * @author ghassanjarjees
- *
- */
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.RoutePoint;
+
+
+
 
 public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.MessageHandler {
 	
@@ -224,13 +219,12 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 //				reporter.reportProgress(TimeTracker.getLocalTime() + ", End priority response: " + resp.getRequestId() + ", " + resp.getStatus());
 				priorityTracker.endRespReceived(resp.getStatus(), resp.getRequestId());
 			}
-			/*
-			else if (messageType.equals(ClientMessage.CLIENTMSGTYPE_ROUTERESPONSE))
+			
+			else if (messageType.equals("RouteResponse"))
 			{
-				reporter.reportProgress(message);
+				System.out.println(message);
 				RouteResponse rresp = mapper.readValue(message, RouteResponse.class);
 //				logRouteResponse(rresp);
-				reporter.reportProgress(TimeTracker.getLocalTime() + ", Route Response: " + rresp.getRequestId() + ", " + rresp.getStatus());
 				List<RoutePoint> points = rresp.getRoute() != null ? new ArrayList<RoutePoint>() : null;
 				if (rresp.getRoute() != null)
 				{
@@ -238,6 +232,7 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 					{
 						PathPoint pp = rresp.getRoute().getPathPoint().get(i);
 						RoutePoint rp = null;
+						/*
 						if (pp.getPrioritySite() != null)
 						{
 							rp = new RoutePoint(pp.getCoordinate().getLat().floatValue(), pp.getCoordinate().getLon().floatValue(), pp.getPassengerStopId(), pp.getPrioritySite().getSiteId(), pp.getPrioritySite().getIntersectionGeometryRevision(), pp.getPrioritySite().getLaneMovements().get(0).getIngressLaneId(), pp.getPrioritySite().getLaneMovements().get(0).getEgressLaneId());
@@ -252,10 +247,12 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 						else
 							rp = new RoutePoint(pp.getCoordinate().getLat().floatValue(), pp.getCoordinate().getLon().floatValue(), pp.getPassengerStopId());
 						points.add(rp);
+						*/
 					}
 				}
-				priorityTracker.routeResponseReceived(rresp.getStatus(), rresp.getRoute().getRouteId(), rresp.getRoute().getUsage(), points);
+//				priorityTracker.routeResponseReceived(rresp.getStatus(), rresp.getRoute().getRouteId(), rresp.getRoute().getUsage(), points);
 			}
+			/*
 			else if (messageType.equals(ClientMessage.CLIENTMSGTYPE_INTERSECTIONGEOMETRYRESPONSE))
 			{
 				reporter.reportProgress(message);
@@ -546,13 +543,15 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 	}
 
 
-	/*
+	
 	@Override
-	public void issueRouteRequest(int requestId, String routeId, int routeUsage, List<RoutePoint> route) throws JsonProcessingException {
+	public void issueRouteRequest(int requestId, String routeId, int routeUsage, List<PathPoint> route) throws JsonProcessingException {
 		RouteRequest routeRequest = new RouteRequest();
 		Route sRoute = new Route();
 		sRoute.setRouteId(routeId);
 		sRoute.setUsage(routeUsage);
+		sRoute.setPathPoint(route);
+		/*
 		List<PathPoint> sPath = new ArrayList<>();
 		for (RoutePoint rPoint : route)
 		{
@@ -568,16 +567,16 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 			sPath.add(sPoint);
 		}
 		sRoute.setPathPoint(sPath);
+		*/
 		routeRequest.setRequestId(requestId);
 		routeRequest.setRoute(sRoute);
 		
-		String jSON = routeRequest.toJSON();
-		reporter.reportProgress(TimeTracker.getLocalTime() + " - Sending route request: " + jSON);
+		String jSON = mapper.writeValueAsString(routeRequest);
+		//reporter.reportProgress(TimeTracker.getLocalTime() + " - Sending route request: " + jSON);
 		Accessor.sendMessage(jSON);
 		
 		
 	}
-	*/
 
 
 	@Override

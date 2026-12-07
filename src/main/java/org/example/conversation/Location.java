@@ -64,4 +64,13 @@ public class Location
 	{
 	}
 
+	public Location(Double lat, Double lon, Integer z) {
+		super();
+		this.lat = lat;
+		this.lon = lon;
+		this.z = z;
+	}
+	
+	
+
 }

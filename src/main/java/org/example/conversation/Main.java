@@ -2,6 +2,7 @@ package org.example.conversation;
 
 import com.sun.net.httpserver.HttpServer;
 
+
 import java.net.InetSocketAddress;
 import java.time.Duration;
 
@@ -18,6 +19,8 @@ public final class Main {
         JsonWebSocketServer server = new JsonWebSocketServer(
                 new InetSocketAddress(HOST, wsPort), path,
                 new PriorityClientMessageHandler(new DemoAuthenticator()));
+
+        
         HttpServer http = ExampleHttpEndpoint.create(new InetSocketAddress(HOST, httpPort));
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             http.stop(0);
