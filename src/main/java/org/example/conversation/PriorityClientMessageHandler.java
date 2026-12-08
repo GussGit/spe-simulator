@@ -36,6 +36,7 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     private static final String UPDATE_PRIORITY = rootName(UpdatePriorityRequest.class);
     private static final String END_PRIORITY = rootName(EndPriorityRequest.class);
     private static final String ROUTE_REQ = rootName(RouteRequest.class);
+    private static final String HEARTBEAT = rootName(HeartbeatRequest.class);
 
     private final ObjectMapper mapper = new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -134,6 +135,13 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     	response.setStatus(0);
     	sendResponse(session, response);
     }
+    
+    protected void processHearbeatRequest(Session session, HeartbeatRequest hbReq)
+    {
+    	HeartbeatResponse hbResp = new HeartbeatResponse();
+    	hbResp.setRequestId(hbReq.getRequestId());
+    	sendResponse(session, hbResp);
+    }
 
     /** Queues a response for this session and returns false if its connection has closed. */
     protected final boolean sendResponse(Session session, Object response) {
@@ -193,7 +201,12 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
             processEndPriorityRequest(session, readRequest(body, EndPriorityRequest.class));
         } else if (ROUTE_REQ.equals(type)) {
         	processRouteRequest(session, readRequest(body, RouteRequest.class));
-        } else {
+        }
+        else if (HEARTBEAT.equals(type))
+        {
+        	processHearbeatRequest(session, readRequest(body, HeartbeatRequest.class));
+        }
+        else {
             sendResponse(session, new ErrorResponse("UNKNOWN_MESSAGE_TYPE", "No handler is registered for this request"));
         }
     }

@@ -1,39 +1,6 @@
 package org.example.conversation;
 
 import java.io.IOException;
-/*
-package au.net.prioritize.access;
-
-import au.gov.nsw.rms.its.scats.spe..clientmessages.AuthenticateRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.AuthenticateResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.ClientMessage;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.EndPriorityRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.EndPriorityResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.IntersectionGeometryChangeMonitorAcknowledgement;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.IntersectionGeometryChangeMonitorRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.IntersectionGeometryChangeMonitorResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.IntersectionGeometryRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.IntersectionGeometryResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.IntersectionGeometryRevision;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.LaneMovement;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.Location;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.PathPoint;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.PriorityAcknowledgement;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.PriorityConfigurationChangeMonitorRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.PriorityRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.PriorityResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.Route;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.RouteRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.RouteResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.TripRegistrationRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.TripRegistrationResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.UpdatePriorityRequest;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.UpdatePriorityResponse;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.Vehicle;
-import au.gov.nsw.rms.its.scats.spe..clientmessages.VehicleDynamics;
-import au.net.prioritize.accessapp.IProgressReporter;
-import au.net.prioritize.accessapp.TimeTracker;
-*/
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -179,6 +146,10 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 				UpdatePriorityResponse resp = mapper.readValue(message,  UpdatePriorityResponse.class);
 //				reporter.reportProgress(TimeTracker.getLocalTime() + ", Update priority response: " + resp.getRequestId() + ", " + resp.getStatus());
 				priorityTracker.updateRespReceived(resp.getStatus(), 0);
+			}
+			else if (messageType.equals("HeartbeatResponse"))
+			{
+				System.out.println("Received HeartbeatResponse: " + message);
 			}
 			/*
 			else if (messageType.equals(ClientMessage.CLIENTMSGTYPE_INTERSECTIONGEOMETRYCHANGEMONITORACKNOWLEDGEMENT))
@@ -576,6 +547,14 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 		Accessor.sendMessage(jSON);
 		
 		
+	}
+	
+	@Override
+	public void issueHeartbeatRequest() throws JsonProcessingException
+	{
+		HeartbeatRequest r = new HeartbeatRequest();
+		r.setRequestId(14);
+		Accessor.sendMessage(mapper.writeValueAsString(r));
 	}
 
 

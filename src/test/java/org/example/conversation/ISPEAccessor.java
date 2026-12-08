@@ -16,6 +16,7 @@ public interface ISPEAccessor {
 	public void registerForIntersectionGeometryVersionChange();
 	public void issueIntGeometryRequest(int requestId, int siteId, int standard) throws JsonProcessingException;
 	public void registerTrip(int requestId, String tripName, int vehicleId, int vehicleType);
+	public void issueHeartbeatRequest() throws JsonProcessingException;
 	//public void issueRouteRequest(int requestId, String routeId, int routeUsage, List<RoutePoint> route) throws JsonProcessingException;
 	public void issueRouteRequest(int requestId, String routeId, int routeUsage, List<PathPoint> route) throws JsonProcessingException;
 	public void registerForConfigurationChange();
