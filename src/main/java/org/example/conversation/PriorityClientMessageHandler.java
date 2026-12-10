@@ -15,6 +15,7 @@ import au.gov.nsw.rms.j2735.map.WGS84Coordinate;
 import au.gov.nsw.rms.scats.spatial.intgeometryparsing.ITCSGeometryConsumer;
 import au.gov.nsw.rms.scats.spatial.intgeometryparsing.ITCSGeometryProvider;
 import au.gov.nsw.rms.scats.spatial.intgeometryparsing.RoutePoint;
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.TCSGeometry;
 import au.gov.nsw.rms.scats.spatial.intgeometryparsing.TCSSpatialDataAccessor;
 
 import java.net.URI;
@@ -70,6 +71,12 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
 						}
 					}, 
 					new URI("./intersection-geometries/"), 0.001, 1000, "mapdata");
+			List<TCSGeometry> sites = spatialDataAccessor.getAllIntersectionGeometry();
+			sites.forEach(site -> {
+				TCSite s = new TCSite(site.getSiteNo(), site.getGeometryVersionNo());
+				prioritySites.put(s.getSiteNo(), s);
+			});
+			System.out.println("No. of sites: " + sites.size());
 		} catch (Exception e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
@@ -94,9 +101,16 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     }
 
     protected void processPriorityRequest(Session session, PriorityRequest request) {
-        TCSite site = prioritySites.computeIfAbsent(request.getSiteId(),
-                siteId -> new TCSite(siteId, request.getIntersectionGeometryRevision()));
-        sendResponse(session, site.processPriorityRequest(session, request, this));
+        TCSite site = prioritySites.get(request.getSiteId());
+        if (site == null)
+        {
+        	PriorityAcknowledgement ack = new PriorityAcknowledgement(request.getRequestId(), PriorityAcknowledgementStatusCode.INVALID_SITEID.ordinal(), -1l);
+        	sendResponse(session, ack);
+        }
+        else
+        {
+        	sendResponse(session, site.processPriorityRequest(session, request, this));
+        }
     }
 
     protected void processUpdatePriorityRequest(Session session, UpdatePriorityRequest request) {
@@ -261,6 +275,6 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
 			public void run() {
 				responders.get(session).send(priorityResponse);
 			}
-		}, 100, TimeUnit.MILLISECONDS);		
+		}, delay, TimeUnit.MILLISECONDS);		
 	}
 }

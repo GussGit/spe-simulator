@@ -506,7 +506,7 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 		pRequest.setRequestId(requestId);
 		pRequest.setScore(score);
 		pRequest.setSiteId(tcsNo);
-		pRequest.setIntersectionGeometryRevision(0);
+		pRequest.setIntersectionGeometryRevision(2);
 		String jSON = mapper.writeValueAsString(pRequest);
 //		reporter.reportProgress(TimeTracker.getLocalTime() + " - Sending priority request, time till arrival: " + (arrivalTime - TimeTracker.getLocalTime()) + " millis -  "  + jSON);
 		Accessor.sendMessage(jSON);

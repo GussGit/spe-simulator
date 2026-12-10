@@ -24,7 +24,7 @@ public class SPEClientSimulator {
 			}
 			
 			speAccessor.issueRouteRequest(7, "Test route", 0, createRoute());
-			speAccessor.requestPriority(11, 100, 5, 17, 60, Calendar.getInstance().getTimeInMillis() + 17000, 12345, 1, -1, 1, null, null, null, null);
+			speAccessor.requestPriority(11, 2002, 5, 17, 60, Calendar.getInstance().getTimeInMillis() + 17000, 12345, 1, -1, 2, null, null, null, null);
 			speAccessor.issueHeartbeatRequest();
 			
 			System.in.read();
