@@ -69,7 +69,7 @@
   	<dependency>
   		<groupId>au.gov.nsw.rms.scats.spatial</groupId>
   		<artifactId>SpatialMapper</artifactId>
-  		<version>1.3.0</version>
+  		<version>1.3.2</version>
   	</dependency>
     </dependencies>
 
