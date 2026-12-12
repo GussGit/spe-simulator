@@ -26,7 +26,13 @@ public class SPEClientSimulator {
 			speAccessor.issueRouteRequest(7, "Test route", 0, createRoute());
 			speAccessor.requestPriority(11, 2002, 5, 17, 60, Calendar.getInstance().getTimeInMillis() + 17000, 12345, 1, -1, 2, null, null, null, null);
 			speAccessor.issueHeartbeatRequest();
-			
+			//wait 10 seconds after which arrival time should be within 7 seconds, then issue and update with arrival in 12 seconds (i.e. 5 seconds after the initial arrival) 
+			Thread.sleep(10000);
+			System.out.println("Issuing update priority request after the initial request expires - should be rejected");
+			speAccessor.updatePriority(15, -1, 70, Calendar.getInstance().getTimeInMillis() + 12000, null, null);
+			//sleeping for 15 seconds and issuing end priority request
+			Thread.sleep(15000);
+			speAccessor.cancelPriority(17, -1, 0 , null, null);
 			System.in.read();
 			
 		} catch (URISyntaxException | InterruptedException | IOException e) {

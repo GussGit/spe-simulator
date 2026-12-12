@@ -34,6 +34,8 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 	private boolean intGeometryChangeResponseReceived = false;
 	
 	private ObjectMapper mapper = new ObjectMapper();
+	
+	private long lastPriorityId;
 
 	
 	public boolean isIntGeometryChangeResponseReceived() {
@@ -122,8 +124,9 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 			}
 			else if (messageType.equals("PriorityResponse"))
 			{
-				System.out.println("Received PriorityResponse: " + message);
+				System.out.println(Calendar.getInstance().getTimeInMillis() +  " - Received PriorityResponse: " + message);
 				PriorityResponse resp = mapper.readValue(message, PriorityResponse.class);
+				lastPriorityId = resp.getPriorityId();
 				//priorityTracker.respReceived(resp.getState(), resp.getPriorityId());
 			}
 			else if (messageType.equals("PriorityAcknowledgement"))
@@ -144,8 +147,9 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 			else if (messageType.equals("UpdatePriorityResponse"))
 			{
 				UpdatePriorityResponse resp = mapper.readValue(message,  UpdatePriorityResponse.class);
+				System.out.println("Received PriorityResponse: " + message);
 //				reporter.reportProgress(TimeTracker.getLocalTime() + ", Update priority response: " + resp.getRequestId() + ", " + resp.getStatus());
-				priorityTracker.updateRespReceived(resp.getStatus(), 0);
+				//priorityTracker.updateRespReceived(resp.getStatus(), 0);
 			}
 			else if (messageType.equals("HeartbeatResponse"))
 			{
@@ -187,8 +191,9 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 			else if (messageType.equals("EndPriorityResponse"))
 			{
 				EndPriorityResponse resp = mapper.readValue(message,  EndPriorityResponse.class);
+				System.out.println(Calendar.getInstance().getTimeInMillis() + " - Received EndPriorityResponse: " + message);
 //				reporter.reportProgress(TimeTracker.getLocalTime() + ", End priority response: " + resp.getRequestId() + ", " + resp.getStatus());
-				priorityTracker.endRespReceived(resp.getStatus(), resp.getRequestId());
+//				priorityTracker.endRespReceived(resp.getStatus(), resp.getRequestId());
 			}
 			
 			else if (messageType.equals("RouteResponse"))
@@ -342,7 +347,7 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 	{
 //		reporter.reportProgress("cancelPriority called");
 		EndPriorityRequest endPriority = new EndPriorityRequest();
-		endPriority.setPriorityId(priorityId);
+		endPriority.setPriorityId(lastPriorityId);
 		endPriority.setRequestId(requestId);
 		endPriority.setReason(reason);
 		if (lat != null && lng != null)
@@ -375,7 +380,7 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 //		reporter.reportProgress(TimeTracker.getLocalTime() + " updatePriority called");
 		UpdatePriorityRequest updateReq = new UpdatePriorityRequest();
 		updateReq.setArrivalTime(arrivalTime);
-		updateReq.setPriorityId(priorityId);
+		updateReq.setPriorityId(lastPriorityId);
 		updateReq.setScore(score);
 		updateReq.setRequestId(requestId);
 		if (lat != null && lng != null)

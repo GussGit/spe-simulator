@@ -20,6 +20,7 @@ import au.gov.nsw.rms.scats.spatial.intgeometryparsing.TCSSpatialDataAccessor;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,6 +30,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+
+import javax.xml.transform.OutputKeys;
 
 /** Processes a client's root-wrapped JSON requests. */
 public class PriorityClientMessageHandler implements IResponseScheduler {
@@ -114,17 +117,45 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     }
 
     protected void processUpdatePriorityRequest(Session session, UpdatePriorityRequest request) {
-        // TODO Apply the update and set its status.
-        UpdatePriorityResponse response = new UpdatePriorityResponse();
-        response.setRequestId(request.getRequestId());
-        sendResponse(session, response);
+    	
+    	TCSite reqSite = TCSite.getSiteByPriorityId(request.getPriorityId());
+    	if (reqSite != null)
+    	{
+    		UpdatePriorityResponse resp = reqSite.processUpdatePriorityRequest(session, request, this);
+            sendResponse(session, resp);
+    	}
+    	else
+    	{
+    		System.out.println("No site currently associated with priority id: " + request.getPriorityId());
+            UpdatePriorityResponse resp = new UpdatePriorityResponse();
+            resp.setRequestId(request.getRequestId());
+            resp.setStatus(UpdatePriorityResponseStatusCode.INVALID_PRIORITYID.ordinal());
+            sendResponse(session, resp);
+    	}
+
     }
 
     protected void processEndPriorityRequest(Session session, EndPriorityRequest request) {
-        // TODO End the priority request and set its status.
         EndPriorityResponse response = new EndPriorityResponse();
         response.setRequestId(request.getRequestId());
+        PriorityResponse cancelResp = null;
+    	TCSite site = TCSite.getSiteByPriorityId(request.getPriorityId());
+    	if (site != null)
+    	{
+    		cancelResp = site.processEndPriorityRequest(session, request, this);
+    		response.setStatus(EndPriorityResponseStatusCode.OK.ordinal());
+    	}
+    	else
+    	{
+    		System.out.println("No site is currently actioning priority request: " + request.getPriorityId());
+    		response.setStatus(EndPriorityResponseStatusCode.INVALID_PRIORITYID.ordinal());
+    	}
+        response.setRequestId(request.getRequestId());
         sendResponse(session, response);
+        if (cancelResp != null)
+        {
+        	sendResponse(session, cancelResp);
+        }
     }
     
     protected void processRouteRequest(Session session, RouteRequest request)
@@ -273,6 +304,7 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
 			
 			@Override
 			public void run() {
+				System.out.println(Calendar.getInstance().getTimeInMillis() + " - sending response: " + priorityResponse.getState());
 				responders.get(session).send(priorityResponse);
 			}
 		}, delay, TimeUnit.MILLISECONDS);		

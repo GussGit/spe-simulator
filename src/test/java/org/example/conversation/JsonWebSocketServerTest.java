@@ -130,7 +130,7 @@ class JsonWebSocketServerTest {
 
     private static String validPriorityRequest(int requestId) {
         return "{\"PriorityRequest\":{\"requestId\":" + requestId
-                + ",\"siteId\":12,\"intersectionGeometryRevision\":1,\"arrivalTime\":"
+                + ",\"siteId\":2002,\"intersectionGeometryRevision\":2,\"arrivalTime\":"
                 + (System.currentTimeMillis() + 30_000) + "}}";
     }
 

@@ -18,10 +18,16 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 
 public class TCSite {
 	private static final AtomicLong NEXT_PRIORITY_ID = new AtomicLong(Calendar.getInstance().getTimeInMillis());
+	//default duration in milliseconds
+	private static final int DEFAULT_PRIORITY_DURATION = 10000;
+	//default recovery time in milliseconds (2 minutes)
+	private static final int DEFAULT_RECOVERY_TIME = 120000;
+	
+	private static final Hashtable<Long, TCSite> SITES_BY_PRIORITY_ID = new Hashtable<Long, TCSite>();
 	
 	private int siteNo;
 	private int geometryRevisionNo = 1;
-	
+	private int secondsSinceRequestStart = 0;
 	//private SitePriorityState priorityState = SitePriorityState.idle;
 	
 	private long currentRequestEndTime = -1;
@@ -35,7 +41,7 @@ public class TCSite {
 	private static ObjectWriter writer = new ObjectMapper().writer().with(SerializationFeature.WRAP_ROOT_VALUE);
 	
 	//private TreeMap<Long, List<PriorityResponseScheduledFuture>> pendingPriorityResponses4Site = new TreeMap<>();
-	private Hashtable<SitePriorityState, ScheduledFuture<?>> outstandingPriorityResponses4Site = new Hashtable<SitePriorityState, ScheduledFuture<?>>();;;
+	private Hashtable<SitePriorityState, PriorityResponseTriggerTask> outstandingPriorityResponses4Site = new Hashtable<SitePriorityState, PriorityResponseTriggerTask>();;;
 	
 	public TCSite(int siteNo, int geometryRevisionNo) {
 		super();
@@ -48,51 +54,59 @@ public class TCSite {
 			public void run() {
 				if (priorityState.get() != SitePriorityState.idle)
 				{
+					secondsSinceRequestStart++;
 					//System.out.println("Assessing priority state of site: " + siteNo + " that is currently in state: " + priorityState);
 				
 					if (priorityState.get() == SitePriorityState.on_hold)
 					{
-						if (outstandingPriorityResponses4Site.get(SitePriorityState.on_hold).isDone())
+						if (outstandingPriorityResponses4Site.get(SitePriorityState.on_hold).isResponseSent())
 						{
 							//change the state from on-hold to waiting-for-activation
 							outstandingPriorityResponses4Site.remove(SitePriorityState.on_hold);
-							System.out.println("Site: " + siteNo + " was in on_hold state that has expired - checking next state");
-							priorityState.set(SitePriorityState.waiting_for_activation);
+							System.out.println(secondsSinceRequestStart + " -- Site: " + siteNo + " was in on_hold state that has expired - checking next state");
+							priorityState.set(SitePriorityState.activated_waiting_for_start);
 							//check the waiting for activation for expiry too
-							if (outstandingPriorityResponses4Site.get(SitePriorityState.waiting_for_activation).isDone());
+							if (outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).isResponseSent())
 							{
-								System.out.println("Site: " + siteNo + " is now in active state");
-								priorityState.set(SitePriorityState.active);
-								outstandingPriorityResponses4Site.remove(SitePriorityState.waiting_for_activation);
+								System.out.println(secondsSinceRequestStart + " -- Site: " + siteNo + " is now in active state (" + outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).getTime2Trigger() + ")");
+								priorityState.set(SitePriorityState.started);
+								outstandingPriorityResponses4Site.remove(SitePriorityState.activated_waiting_for_start);
 							}
 							//don't need to go further as the end of the request could not have happened in the last second
 						}
 					}
-					else if (priorityState.get() == SitePriorityState.waiting_for_activation)
+					else if (priorityState.get() == SitePriorityState.activated_waiting_for_start)
 					{
-						if (outstandingPriorityResponses4Site.get(SitePriorityState.waiting_for_activation).isDone());
+						if (outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).isResponseSent());
 						{
-							System.out.println("Site: " + siteNo + " exited the waiting for activation state and entered the active state");
-							priorityState.set(SitePriorityState.active);
-							outstandingPriorityResponses4Site.remove(SitePriorityState.waiting_for_activation);
+							System.out.println(secondsSinceRequestStart + " -- Site: " + siteNo + " exited the waiting for activation state and entered the start state");
+							priorityState.set(SitePriorityState.started);
+							outstandingPriorityResponses4Site.remove(SitePriorityState.activated_waiting_for_start);
 						}
 						//don't need to go further as the end of the request could not have happened in the last second
 					}
-					else if (priorityState.get() == SitePriorityState.active)
+					else if (priorityState.get() == SitePriorityState.started)
 					{
-						if (outstandingPriorityResponses4Site.get(SitePriorityState.active).isDone())
+						if (outstandingPriorityResponses4Site.get(SitePriorityState.started).isResponseSent())
 						{
-							System.out.println("Site: " + siteNo + " exited the waiting for activation state and entered the active state");
-							outstandingPriorityResponses4Site.remove(SitePriorityState.active);
-							priorityState.set(SitePriorityState.in_recovery);
+							System.out.println(secondsSinceRequestStart + " -- Site: " + siteNo + " exited the waiting for activation state and entered the active state");
+							PriorityResponseTriggerTask task = outstandingPriorityResponses4Site.remove(SitePriorityState.started);
+							//remove the link between the site and this priority request
+							SITES_BY_PRIORITY_ID.remove(task.getPriorityId());
+							priorityState.set(SitePriorityState.ended_in_recovery);
+						}
+						else
+						{
+							System.out.println(secondsSinceRequestStart + " -- Site: " + siteNo + " request still on");
 						}
 					}
-					else if (priorityState.get() == SitePriorityState.in_recovery)
+					else if (priorityState.get() == SitePriorityState.ended_in_recovery)
 					{
 						if (Calendar.getInstance().getTimeInMillis() > recoveryEndTime)
 						{
-							System.out.println("Site: " + siteNo + " finished recover interval and is now idle waiting for requests");
+							System.out.println(secondsSinceRequestStart + " -- Site: " + siteNo + " finished recovery interval and is now idle waiting for requests");
 							priorityState.set(SitePriorityState.idle);
+							secondsSinceRequestStart = 0;
 						}
 					}
 					//System.out.println("Finished assessment of site: " + siteNo + " - current state: " + priorityState);
@@ -102,6 +116,23 @@ public class TCSite {
 		}, 1, 1, TimeUnit.SECONDS);
 		
 		
+	}
+	
+	private UpdatePriorityResponseStatusCode assessUpdatePriorityRequest(UpdatePriorityRequest upr)
+	{
+    	long now = Calendar.getInstance().getTimeInMillis();
+    	if (upr.getArrivalTime() < now)
+    	{
+    		return UpdatePriorityResponseStatusCode.ARRIVAL_TIME_TOO_DISTANT;
+    	}
+    	else if (upr.getArrivalTime() > (now + 60000)) 
+    	{
+    		return UpdatePriorityResponseStatusCode.ARRIVAL_TIME_TOO_DISTANT;
+    	}
+    	else
+    	{
+    		return UpdatePriorityResponseStatusCode.OK;
+    	}
 	}
 
     private PriorityAcknowledgementStatusCode assessPriorityRequest(PriorityRequest priorityRequest)
@@ -127,6 +158,7 @@ public class TCSite {
     private void proceedWithPriorityRequest(Session session, PriorityRequest pr, long priorityId, IResponseScheduler scheduler)
     {
     	long now = Calendar.getInstance().getTimeInMillis();
+    	System.out.println("Received priority request at site: " + siteNo + ", current priority state: " + priorityState.get());
     	switch (priorityState.get())
     	{
 	    	case idle:
@@ -143,8 +175,9 @@ public class TCSite {
 	    			//the request needs to be activated now
 		    		//we're going to delay it by 60 millis (50 + 10) to ensure the acknowledgement and resp0 are sent first
 		    		ScheduledFuture<?> wfa = scheduler.schedulePriorityResponse(session, resp1, 60);
-		    		outstandingPriorityResponses4Site.put(SitePriorityState.waiting_for_activation, wfa);
-	    			priorityState.set(SitePriorityState.waiting_for_activation);
+		    		PriorityResponseTriggerTask wfaT = new PriorityResponseTriggerTask(priorityId, 1, wfa, now + 60);
+		    		outstandingPriorityResponses4Site.put(SitePriorityState.activated_waiting_for_start, wfaT);
+	    			priorityState.set(SitePriorityState.activated_waiting_for_start);
 	    		}
 	    		else
 	    		{
@@ -152,7 +185,8 @@ public class TCSite {
 	    			int delay = (int) (pr.getArrivalTime() - now - 5000);
 	    			System.out.println("Time to response 1: " + delay);
 	    			ScheduledFuture<?> oh = scheduler.schedulePriorityResponse(session, resp1, delay);
-	    			outstandingPriorityResponses4Site.put(SitePriorityState.on_hold, oh);
+		    		PriorityResponseTriggerTask ohT = new PriorityResponseTriggerTask(priorityId, 1, oh, now + delay);
+	    			outstandingPriorityResponses4Site.put(SitePriorityState.on_hold, ohT);
 	    			//we'll set the priorityState later if an update of the same request arrives or another complementary request arrives
 	    			priorityState.set(SitePriorityState.on_hold);
 	    		}
@@ -160,18 +194,22 @@ public class TCSite {
     			int time2Activation = pr.getArrivalTime() - now < 3000 ? 1000 : (int)( pr.getArrivalTime() - now - 2920);
     			System.out.println("Time to response 2: " + time2Activation);
     			//the green cannot start immediately, so we'll schedule activation - the initial duration is set to 10seconds 
-	    		PriorityResponse resp2 = new PriorityResponse(priorityId, 2, now + time2Activation + 10000, -1, -1);
+	    		PriorityResponse resp2 = new PriorityResponse(priorityId, 2, now + time2Activation + DEFAULT_PRIORITY_DURATION, -1, -1);
 	    		//we're going to delay it by 60 millis (50 + 10) to ensure the acknowledgement and resp0 are sent first
 	    		ScheduledFuture<?> act = scheduler.schedulePriorityResponse(session, resp2, time2Activation);
-	    		outstandingPriorityResponses4Site.put(SitePriorityState.waiting_for_activation, act);
+	    		PriorityResponseTriggerTask actT = new PriorityResponseTriggerTask(priorityId, 2, act, now + time2Activation);
+	    		outstandingPriorityResponses4Site.put(SitePriorityState.activated_waiting_for_start, actT);
 //	    		outstandingPriorityResponses4Site.put(SitePriorityState.waiting_for_activation, new ArrayList<>());
 //	    		outstandingPriorityResponses4Site.get(waiting_for_activation).add(resp6);
 	    		//and finally, schedule the end response
 		    	PriorityResponse resp6 = new PriorityResponse(priorityId, 6, null, null, null);
+    			System.out.println("Time to response 6: " + (time2Activation + DEFAULT_PRIORITY_DURATION));
+
 		    	ScheduledFuture<?> end = scheduler.schedulePriorityResponse(session, resp6, time2Activation + 10000);
-		    	outstandingPriorityResponses4Site.put(SitePriorityState.active, end);
+	    		PriorityResponseTriggerTask endT = new PriorityResponseTriggerTask(priorityId, 6, end, now + time2Activation + 10000);
+		    	outstandingPriorityResponses4Site.put(SitePriorityState.started, endT);
 		    	
-		    	recoveryEndTime = now + time2Activation + 10000 + 120000;
+		    	recoveryEndTime = now + time2Activation + DEFAULT_PRIORITY_DURATION + DEFAULT_RECOVERY_TIME;
 	    		break;
 	    	}
 	    	case on_hold:
@@ -179,23 +217,82 @@ public class TCSite {
 	    		scheduler.schedulePriorityResponse(session, new PriorityResponse(priorityId, PriorityResponseStateCode.REJECTED_PRIORITYINPROGRESS.ordinal(), -1l, -1, -1), 50);
 	    		break;
 	    	}
-	    	case waiting_for_activation:
+	    	case activated_waiting_for_start:
 	    	{
 	    		scheduler.schedulePriorityResponse(session, new PriorityResponse(priorityId, PriorityResponseStateCode.REJECTED_PRIORITYINPROGRESS.ordinal(), -1l, -1, -1), 50);
 	    		break;
 	    	}
-	    	case active:
+	    	case started:
 	    	{
 	    		scheduler.schedulePriorityResponse(session, new PriorityResponse(priorityId, PriorityResponseStateCode.REJECTED_PRIORITYINPROGRESS.ordinal(), -1l, -1, -1), 50);
 	    		break;
 	    	}
-	    	case in_recovery:
+	    	case ended_in_recovery:
 	    	{
 	    		scheduler.schedulePriorityResponse(session, new PriorityResponse(priorityId, PriorityResponseStateCode.REJECTED_RECOVERYPERIOD.ordinal(), -1l, -1, -1), 50);
 	    		break;
 	    	}
     	}
     	
+    }
+    
+    public PriorityResponse processEndPriorityRequest(Session session, EndPriorityRequest epr, IResponseScheduler scheduler)
+    {
+    	PriorityResponse cancelResp = new PriorityResponse(epr.getPriorityId(), 5, Calendar.getInstance().getTimeInMillis(), -1, 120000);
+    	
+    	System.out.println("Processing EndPriorityRequest for priority request: " + epr.getPriorityId() + " - current state at site: " + siteNo + " is: " + priorityState);
+    	
+    	if (priorityState.get() != SitePriorityState.ended_in_recovery)
+    	{
+    		//if in on-hold cancel 1,2, and delay 6
+    		if (priorityState.get() == SitePriorityState.on_hold)
+    		{
+    			if (!outstandingPriorityResponses4Site.get(SitePriorityState.on_hold).isResponseSent())
+    			{
+    				//cancel 1 and 2
+    				System.out.println("Priority response for activation (state = 1) is not sent yet, cancel it and the one after (state = 2)");
+    				outstandingPriorityResponses4Site.get(SitePriorityState.on_hold).cancelTask();
+    				outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).cancelTask();
+    			}
+    			else
+    			{
+    				//cancel 2 only
+    				System.out.println("Cancelling response 2 only");
+    				outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).cancelTask();
+    			}
+    		}
+    		else if (priorityState.get() == SitePriorityState.activated_waiting_for_start)
+    		{
+    			//1 is sent already, check if 2 is sent and, if not, cancel it
+    			if (!outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).isResponseSent())
+    			{
+    				System.out.println("Cancelling task to send response 2");
+    				outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).cancelTask();
+    			}
+    		}
+    		else
+    		{
+    			//2 is sent, just need to reschedule 6
+    			
+    		}
+    		outstandingPriorityResponses4Site.get(SitePriorityState.started).cancelTask();
+    		PriorityResponse endResp = new PriorityResponse(epr.getPriorityId(), 6, Calendar.getInstance().getTimeInMillis(), -1, 120000);
+    		//we'll give it 50ms to ensure the end priority response is sent first.
+    		ScheduledFuture<?> s = scheduler.schedulePriorityResponse(session, endResp, 50);
+    		outstandingPriorityResponses4Site.put(SitePriorityState.started, new PriorityResponseTriggerTask(epr.getPriorityId(), 6, s, Calendar.getInstance().getTimeInMillis() + 50));
+    	}
+    	return cancelResp;
+		/*
+    	if (priorityState.get() == SitePriorityState.activated_waiting_for_start || priorityState.get() == SitePriorityState.started)
+    	{
+    		if (!outstandingPriorityResponses4Site.get(SitePriorityState.activated_waiting_for_start).isResponseSent())
+    		{
+    			System.out.println("Will cancel state 2 and speed up state 6");
+    			outstandingPriorityResponses4Site.remove(SitePriorityState.activated_waiting_for_start).cancelTask();
+    		}
+    		
+    	}
+    	*/
     }
 	
 
@@ -205,12 +302,60 @@ public class TCSite {
 		if (initialAssessment == PriorityAcknowledgementStatusCode.OK)
 		{
 			long assignedPriorityRequest = NEXT_PRIORITY_ID.getAndIncrement();
+			SITES_BY_PRIORITY_ID.put(assignedPriorityRequest, this);
 			proceedWithPriorityRequest(session, pRequest, assignedPriorityRequest, scheduler);
 			//PriorityResponse resp = new PriorityResponse(assignedPriorityRequest, PriorityResponseStateCode.REJECTED_PRIORITYDISABLED.ordinal(), -1l, -1, -1);
 			//scheduler.schedulePriorityResponse(session, resp, 100);
 			return new PriorityAcknowledgement(pRequest.getRequestId(), initialAssessment.ordinal(), assignedPriorityRequest);
 		}
 		return new PriorityAcknowledgement(pRequest.getRequestId(), initialAssessment.ordinal(), -1l);
+	}
+	
+	public UpdatePriorityResponse processUpdatePriorityRequest(Session session, UpdatePriorityRequest upr, IResponseScheduler scheduler)
+	{
+		UpdatePriorityResponse uResp = new UpdatePriorityResponse();
+		uResp.setRequestId(upr.getRequestId());
+		UpdatePriorityResponseStatusCode state = assessUpdatePriorityRequest(upr);
+		if (state == UpdatePriorityResponseStatusCode.OK)
+		{
+			//start processing
+			PriorityResponseTriggerTask endActivation = outstandingPriorityResponses4Site.get(SitePriorityState.started);
+			if (endActivation != null && !endActivation.isResponseSent())
+			{
+				//the 3000 below is to account for the request to be triggered 3 seconds before arrival
+				long diff = (upr.getArrivalTime() + DEFAULT_PRIORITY_DURATION - 3000) - endActivation.getTriggerTime();
+				if (diff > 0)
+				{
+					System.out.println("The vehicle will arrive: " + diff + " milliseconds later than previously reported - will extend the duration by the same amount");
+					long now = Calendar.getInstance().getTimeInMillis();
+					long currentDelay = endActivation.getTriggerTime() - now;
+					System.out.println(secondsSinceRequestStart + " -- Current delay to trigger end: " + currentDelay + ", cancelling current task and triggering new one with delay: " + (currentDelay + diff) + " millis");
+					if (endActivation.cancelTask())
+					{
+						PriorityResponse endResponse = new PriorityResponse(upr.getPriorityId(), PriorityResponseStateCode.COMPLETE.ordinal(), now + (currentDelay + diff), -1, 120000);
+						ScheduledFuture<?> eResp = scheduler.schedulePriorityResponse(session, endResponse, (int)(currentDelay + diff));
+						PriorityResponseTriggerTask eRespT = new PriorityResponseTriggerTask(upr.getPriorityId(), state.ordinal(), eResp, now + currentDelay); 
+						outstandingPriorityResponses4Site.put(SitePriorityState.started, eRespT);
+					}
+					else
+					{
+						System.out.println("Priority request: " + upr.getPriorityId() + " already declared finished - should not happen");
+					}
+				}
+				else
+				{
+					System.out.println("New arrival time: " + upr.getArrivalTime() + " is earlier than original arrival time: " + (endActivation.getTriggerTime() - 10000) + " - no need to do anything");
+				}
+			}
+			else
+			{
+				//the end response is either not there (null) or it has already been sent - should not happen
+				System.out.println("Should not get here");
+			}
+		}
+		uResp.setStatus(state.ordinal());
+		return uResp;
+
 	}
 
 
@@ -280,6 +425,10 @@ public class TCSite {
 	}
 
 
+	public static TCSite getSiteByPriorityId(long priorityId)
+	{
+		return SITES_BY_PRIORITY_ID.get(priorityId);
+	}
 
 }
 
