@@ -76,7 +76,7 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
 					new URI("./intersection-geometries/"), 0.001, 1000, "mapdata");
 			List<TCSGeometry> sites = spatialDataAccessor.getAllIntersectionGeometry();
 			sites.forEach(site -> {
-				TCSite s = new TCSite(site.getSiteNo(), site.getGeometryVersionNo());
+				TCSite s = new TCSite(site);
 				prioritySites.put(s.getSiteNo(), s);
 			});
 			System.out.println("No. of sites: " + sites.size());

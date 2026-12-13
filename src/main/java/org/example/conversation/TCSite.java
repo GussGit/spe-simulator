@@ -3,18 +3,18 @@ package org.example.conversation;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Hashtable;
-import java.util.List;
-import java.util.TreeMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.SerializationFeature;
+
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.SiteMovement;
+import au.gov.nsw.rms.scats.spatial.intgeometryparsing.TCSGeometry;
 
 public class TCSite {
 	private static final AtomicLong NEXT_PRIORITY_ID = new AtomicLong(Calendar.getInstance().getTimeInMillis());
@@ -26,6 +26,7 @@ public class TCSite {
 	private static final Hashtable<Long, TCSite> SITES_BY_PRIORITY_ID = new Hashtable<Long, TCSite>();
 	
 	private int siteNo;
+	private TCSGeometry siteGeometry;
 	private int geometryRevisionNo = 1;
 	private int secondsSinceRequestStart = 0;
 	//private SitePriorityState priorityState = SitePriorityState.idle;
@@ -43,10 +44,11 @@ public class TCSite {
 	//private TreeMap<Long, List<PriorityResponseScheduledFuture>> pendingPriorityResponses4Site = new TreeMap<>();
 	private Hashtable<SitePriorityState, PriorityResponseTriggerTask> outstandingPriorityResponses4Site = new Hashtable<SitePriorityState, PriorityResponseTriggerTask>();;;
 	
-	public TCSite(int siteNo, int geometryRevisionNo) {
+	public TCSite(TCSGeometry siteGeometry) {
 		super();
-		this.siteNo = siteNo;
-		this.geometryRevisionNo = geometryRevisionNo;
+		this.siteGeometry = siteGeometry;
+		this.siteNo = siteGeometry.getSiteNo();
+		this.geometryRevisionNo = siteGeometry.getGeometryVersionNo();
 		//a task that runs every second to assess the progress of requests and update the priority state of the site
 		Executors.newSingleThreadScheduledExecutor().scheduleAtFixedRate(new Runnable() {
 			
@@ -138,7 +140,12 @@ public class TCSite {
     private PriorityAcknowledgementStatusCode assessPriorityRequest(PriorityRequest priorityRequest)
     {
     	long now = Calendar.getInstance().getTimeInMillis();
-    	if (priorityRequest.getIntersectionGeometryRevision() != geometryRevisionNo)
+    	SiteMovement mov = siteGeometry.getSiteMovement(priorityRequest.getLaneMovements().get(0).getIngressLaneId(), priorityRequest.getLaneMovements().get(0).getEgressLaneId());
+    	if (mov == null)
+    	{
+    		return PriorityAcknowledgementStatusCode.INVALID_MOVEMENT;
+    	}
+    	else if (priorityRequest.getIntersectionGeometryRevision() != geometryRevisionNo)
     	{
     		return PriorityAcknowledgementStatusCode.WRONG_INT_GEOM_REVISION;
     	}

@@ -24,7 +24,7 @@ public class SPEClientSimulator {
 			}
 			
 			speAccessor.issueRouteRequest(7, "Test route", 0, createRoute());
-			speAccessor.requestPriority(11, 2002, 5, 17, 60, Calendar.getInstance().getTimeInMillis() + 17000, 12345, 1, -1, 2, null, null, null, null);
+			speAccessor.requestPriority(11, 2002, 2, 19, 60, Calendar.getInstance().getTimeInMillis() + 17000, 12345, 1, -1, 2, null, null, null, null);
 			speAccessor.issueHeartbeatRequest();
 			//wait 10 seconds after which arrival time should be within 7 seconds, then issue and update with arrival in 12 seconds (i.e. 5 seconds after the initial arrival) 
 			Thread.sleep(10000);
