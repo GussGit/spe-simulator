@@ -1,5 +1,8 @@
 package org.example.conversation;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.fasterxml.jackson.annotation.JsonRootName;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -20,7 +23,6 @@ import au.gov.nsw.rms.scats.spatial.intgeometryparsing.TCSSpatialDataAccessor;
 
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,6 +37,7 @@ import javax.xml.transform.OutputKeys;
 
 /** Processes a client's root-wrapped JSON requests. */
 public class PriorityClientMessageHandler implements IResponseScheduler {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PriorityClientMessageHandler.class);
     private static final String AUTHENTICATE = rootName(AuthenticateRequest.class);
     private static final String PRIORITY = rootName(PriorityRequest.class);
     private static final String UPDATE_PRIORITY = rootName(UpdatePriorityRequest.class);
@@ -79,10 +82,9 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
 				TCSite s = new TCSite(site);
 				prioritySites.put(s.getSiteNo(), s);
 			});
-			System.out.println("No. of sites: " + sites.size());
+			LOGGER.info("Loaded {} priority sites", sites.size());
 		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
+			LOGGER.error("Failed to load intersection geometries", e);
 		}
     }
 
@@ -126,7 +128,7 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     	}
     	else
     	{
-    		System.out.println("No site currently associated with priority id: " + request.getPriorityId());
+			LOGGER.debug("Rejecting update for unknown priority ID {}", request.getPriorityId());
             UpdatePriorityResponse resp = new UpdatePriorityResponse();
             resp.setRequestId(request.getRequestId());
             resp.setStatus(UpdatePriorityResponseStatusCode.INVALID_PRIORITYID.ordinal());
@@ -147,7 +149,7 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
     	}
     	else
     	{
-    		System.out.println("No site is currently actioning priority request: " + request.getPriorityId());
+			LOGGER.debug("Rejecting end request for unknown priority ID {}", request.getPriorityId());
     		response.setStatus(EndPriorityResponseStatusCode.INVALID_PRIORITYID.ordinal());
     	}
         response.setRequestId(request.getRequestId());
@@ -304,7 +306,8 @@ public class PriorityClientMessageHandler implements IResponseScheduler {
 			
 			@Override
 			public void run() {
-				System.out.println(Calendar.getInstance().getTimeInMillis() + " - sending response: " + priorityResponse.getState());
+				LOGGER.debug("Sending priority response for priority ID {} with state {}",
+				        priorityResponse.getPriorityId(), priorityResponse.getState());
 				responders.get(session).send(priorityResponse);
 			}
 		}, delay, TimeUnit.MILLISECONDS);		

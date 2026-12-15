@@ -1,5 +1,8 @@
 package org.example.conversation;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -9,6 +12,7 @@ import java.util.List;
 
 
 public class SPEClientSimulator {
+	private static final Logger LOGGER = LoggerFactory.getLogger(SPEClientSimulator.class);
 
 	public static void main(String[] args) {
 		SPEAccessorWeb speAccessor;
@@ -28,7 +32,7 @@ public class SPEClientSimulator {
 			speAccessor.issueHeartbeatRequest();
 			//wait 10 seconds after which arrival time should be within 7 seconds, then issue and update with arrival in 12 seconds (i.e. 5 seconds after the initial arrival) 
 			Thread.sleep(10000);
-			System.out.println("Issuing update priority request after the initial request expires - should be rejected");
+			LOGGER.info("Issuing an update after the initial priority request expires. Expecting rejection");
 			speAccessor.updatePriority(15, -1, 70, Calendar.getInstance().getTimeInMillis() + 12000, null, null);
 			//sleeping for 15 seconds and issuing end priority request
 			Thread.sleep(15000);

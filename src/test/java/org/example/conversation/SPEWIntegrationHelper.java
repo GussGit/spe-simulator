@@ -1,5 +1,8 @@
 package org.example.conversation;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.net.URI;
 
@@ -18,6 +21,7 @@ import javax.websocket.WebSocketContainer;
 @ClientEndpoint
 public class SPEWIntegrationHelper
 {
+	private static final Logger LOGGER = LoggerFactory.getLogger(SPEWIntegrationHelper.class);
 	Session userSession = null;
 	private MessageHandler messageHandler;
 
@@ -25,7 +29,7 @@ public class SPEWIntegrationHelper
 	{
         try {
             WebSocketContainer container = ContainerProvider.getWebSocketContainer();
-            System.out.println(container.getDefaultMaxTextMessageBufferSize());
+            LOGGER.debug("Default WebSocket text buffer size: {} bytes", container.getDefaultMaxTextMessageBufferSize());
             container.setDefaultMaxTextMessageBufferSize(262144);
             container.setDefaultMaxBinaryMessageBufferSize(262144);
             container.connectToServer(this, endpointURI);
@@ -42,7 +46,7 @@ public class SPEWIntegrationHelper
 	@OnOpen
 	public void onOpen(Session userSession)
 	{
-		System.out.println("websocket openend");
+		LOGGER.info("WebSocket connection opened");
 		this.userSession = userSession;
 	}
 	
@@ -52,7 +56,7 @@ public class SPEWIntegrationHelper
 	@OnClose
 	public void onClose(Session userSession, CloseReason reason)
 	{
-		System.out.println("websocket closed: " + reason.getReasonPhrase());
+		LOGGER.info("WebSocket connection closed: {}", reason.getReasonPhrase());
 		this.userSession = null;
 	}
 	

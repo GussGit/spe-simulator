@@ -1,5 +1,8 @@
 package org.example.conversation;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -20,6 +23,7 @@ import au.gov.nsw.rms.scats.spatial.intgeometryparsing.RoutePoint;
 
 
 public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.MessageHandler {
+	private static final Logger LOGGER = LoggerFactory.getLogger(SPEAccessorWeb.class);
 	
 	private SPEWIntegrationHelper Accessor;
 	//private IProgressReporter reporter;
@@ -116,7 +120,7 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 
 			if (messageType.equals("AuthenticateResponse"))
 			{
-				System.out.println("Received AuthenticateResponse: " + message);
+				LOGGER.debug("Received AuthenticateResponse: {}", message);
 					AuthenticateResponse authResp = mapper.readValue(message, AuthenticateResponse.class);
 					if (authResp.getStatus() == 0)
 						isAuthenticated = true;
@@ -124,14 +128,14 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 			}
 			else if (messageType.equals("PriorityResponse"))
 			{
-				System.out.println(Calendar.getInstance().getTimeInMillis() +  " - Received PriorityResponse: " + message);
+				LOGGER.debug("Received PriorityResponse: {}", message);
 				PriorityResponse resp = mapper.readValue(message, PriorityResponse.class);
 				lastPriorityId = resp.getPriorityId();
 				//priorityTracker.respReceived(resp.getState(), resp.getPriorityId());
 			}
 			else if (messageType.equals("PriorityAcknowledgement"))
 			{
-				System.out.println("Received PriorityAcknowledgement: " + message);
+				LOGGER.debug("Received PriorityAcknowledgement: {}", message);
 				PriorityAcknowledgement ack = mapper.readValue(message, PriorityAcknowledgement.class);
 				long priorityId = -1;
 				if (ack.getStatus() == 0)
@@ -147,13 +151,13 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 			else if (messageType.equals("UpdatePriorityResponse"))
 			{
 				UpdatePriorityResponse resp = mapper.readValue(message,  UpdatePriorityResponse.class);
-				System.out.println("Received PriorityResponse: " + message);
+				LOGGER.debug("Received UpdatePriorityResponse: {}", message);
 //				reporter.reportProgress(TimeTracker.getLocalTime() + ", Update priority response: " + resp.getRequestId() + ", " + resp.getStatus());
 				//priorityTracker.updateRespReceived(resp.getStatus(), 0);
 			}
 			else if (messageType.equals("HeartbeatResponse"))
 			{
-				System.out.println("Received HeartbeatResponse: " + message);
+				LOGGER.debug("Received HeartbeatResponse: {}", message);
 			}
 			/*
 			else if (messageType.equals(ClientMessage.CLIENTMSGTYPE_INTERSECTIONGEOMETRYCHANGEMONITORACKNOWLEDGEMENT))
@@ -191,14 +195,14 @@ public class SPEAccessorWeb implements ISPEAccessor, SPEWIntegrationHelper.Messa
 			else if (messageType.equals("EndPriorityResponse"))
 			{
 				EndPriorityResponse resp = mapper.readValue(message,  EndPriorityResponse.class);
-				System.out.println(Calendar.getInstance().getTimeInMillis() + " - Received EndPriorityResponse: " + message);
+				LOGGER.debug("Received EndPriorityResponse: {}", message);
 //				reporter.reportProgress(TimeTracker.getLocalTime() + ", End priority response: " + resp.getRequestId() + ", " + resp.getStatus());
 //				priorityTracker.endRespReceived(resp.getStatus(), resp.getRequestId());
 			}
 			
 			else if (messageType.equals("RouteResponse"))
 			{
-				System.out.println(message);
+				LOGGER.debug("Received RouteResponse: {}", message);
 				RouteResponse rresp = mapper.readValue(message, RouteResponse.class);
 //				logRouteResponse(rresp);
 				List<RoutePoint> points = rresp.getRoute() != null ? new ArrayList<RoutePoint>() : null;

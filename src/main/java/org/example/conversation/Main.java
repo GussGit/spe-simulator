@@ -1,12 +1,14 @@
 package org.example.conversation;
 
 import com.sun.net.httpserver.HttpServer;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.InetSocketAddress;
 import java.time.Duration;
 
 public final class Main {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
     private static final String HOST = "127.0.0.1";
 
     private Main() {
@@ -34,8 +36,8 @@ public final class Main {
             server.start();
             int listeningPort = server.awaitListening(Duration.ofSeconds(10));
             http.start();
-            System.out.printf("Listening at ws://%s:%d%s%n", HOST, listeningPort, path);
-            System.out.printf("HTTP endpoint at http://%s:%d%s%n", HOST, http.getAddress().getPort(),
+            LOGGER.info("Listening at ws://{}:{}{}", HOST, listeningPort, path);
+            LOGGER.info("HTTP endpoint at http://{}:{}{}", HOST, http.getAddress().getPort(),
                     ExampleHttpEndpoint.PATH);
         } catch (Exception startupFailure) {
             http.stop(0);
