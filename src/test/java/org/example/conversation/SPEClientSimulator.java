@@ -32,7 +32,7 @@ public class SPEClientSimulator {
 			speAccessor.issueHeartbeatRequest();
 			//wait 10 seconds after which arrival time should be within 7 seconds, then issue and update with arrival in 12 seconds (i.e. 5 seconds after the initial arrival) 
 			Thread.sleep(10000);
-			LOGGER.info("Issuing an update after the initial priority request expires. Expecting rejection");
+			LOGGER.info("Issuing an update after the initial priority request expires. Expecting rejection with state?");
 			speAccessor.updatePriority(15, -1, 70, Calendar.getInstance().getTimeInMillis() + 12000, null, null);
 			//sleeping for 15 seconds and issuing end priority request
 			Thread.sleep(15000);
